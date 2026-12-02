@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowUp, Heart } from 'lucide-react';
 import { GooglePlayBadge } from './AppStoreBadges';
 import { BrandMark } from './Navbar';
@@ -37,17 +37,6 @@ const SOCIALS = [
   },
 ];
 
-const QUICK_LINKS = [
-  { name: 'Home', href: '#hero' },
-  { name: 'Exams', href: '#exams' },
-  { name: 'Features', href: '#why-pk' },
-  { name: 'How It Works', href: '#how-it-works' },
-  { name: 'Plans', href: '#pricing' },
-  { name: 'Reviews', href: '#reviews' },
-  { name: 'FAQ', href: '#faq' },
-  { name: 'Blog', href: '/blog' },
-];
-
 const SUPPORT_LINKS = [
   { name: 'Help Center', to: '/contact' },
   { name: 'Contact Us', to: '/contact' },
@@ -57,25 +46,41 @@ const SUPPORT_LINKS = [
   { name: 'Delete Account', to: '/account-deletion/', external: true },
 ];
 
+/** The exams the FAQ already promises, shown as chips that jump to the Exams section. */
+const EXAM_CHIPS = [
+  'WBCS',
+  'WBP Constable',
+  'WBP SI',
+  'Clerkship',
+  'WBSSC Group C & D',
+  'Primary TET',
+  'RRB NTPC',
+  'Railway Group D',
+  'SSC GD',
+  'SSC MTS',
+];
+
+const ExamChips: React.FC = () => (
+  <div className="w-full max-w-[380px]">
+    <p className="text-[15px] font-semibold text-white font-['Poppins','Anek_Bangla',sans-serif]">
+      যে পরীক্ষার প্রস্তুতি নিতে পারো
+    </p>
+    <ul className="mt-3 flex flex-wrap gap-2">
+      {EXAM_CHIPS.map((exam) => (
+        <li key={exam}>
+          <a
+            href="/#exams"
+            className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12.5px] font-medium text-white/90 hover:bg-[#1A5CFF] hover:border-[#1A5CFF] hover:text-white transition-colors"
+          >
+            {exam}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 export const Footer: React.FC = () => {
-  const navigate = useNavigate();
-
-  // On the landing page the quick links scroll; on other pages (the policies) they go home first
-  const scrollTo = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    e.preventDefault();
-    if (href.startsWith('/')) {
-      navigate(href);
-      return;
-    }
-    const target = href === '#hero' ? document.body : document.querySelector(href);
-    if (!target || !document.querySelector('#hero')) {
-      navigate(`/${href === '#hero' ? '' : href}`);
-      return;
-    }
-    if (href === '#hero') window.scrollTo({ top: 0, behavior: 'smooth' });
-    else target.scrollIntoView({ behavior: 'smooth' });
-  };
-
   return (
     <footer className="relative bg-gradient-to-br from-[#08154A] via-[#0A1D63] to-[#0B2C8C] text-[#C9D3F0]">
       {/* Soft wave on top, the same curve as the bottom of the hero, mirrored. The page colour
@@ -97,11 +102,8 @@ export const Footer: React.FC = () => {
       </div>
 
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20 pb-6">
-        <RevealGroup className="grid grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1.1fr] gap-8 lg:gap-6 pb-8">
-          <motion.div
-            variants={fadeUp}
-            className="col-span-2 lg:col-span-1 lg:pr-8 lg:border-r lg:border-white/10"
-          >
+        <RevealGroup className="grid grid-cols-2 lg:grid-cols-[auto_1fr_auto_auto] gap-8 lg:gap-x-8 xl:gap-x-12 pb-8">
+          <motion.div variants={fadeUp} className="col-span-2 lg:col-span-1">
             <div className="flex items-center gap-3">
               <BrandMark className="w-12 h-12" />
               <span className="text-xl font-bold text-white">Practice Koro</span>
@@ -129,40 +131,31 @@ export const Footer: React.FC = () => {
             </div>
           </motion.div>
 
-          <motion.div variants={fadeUp}>
-            <h3 className="text-[15px] font-semibold text-white">Quick Links</h3>
-            <ul className="mt-3 text-sm">
-              {QUICK_LINKS.map((link) => (
-                <li key={link.name}>
-                  <a
-                    href={link.href}
-                    onClick={(e) => scrollTo(e, link.href)}
-                    className="inline-flex min-h-11 items-center hover:text-white transition-colors"
-                  >
-                    {link.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
+          {/* Fills the middle on wide screens; on phones the columns already sit close */}
+          <motion.div
+            variants={fadeUp}
+            className="hidden lg:flex items-center justify-center lg:px-3 xl:px-6 lg:border-x lg:border-white/10"
+          >
+            <ExamChips />
           </motion.div>
 
           <motion.div variants={fadeUp}>
             <h3 className="text-[15px] font-semibold text-white">Support</h3>
-            <ul className="mt-3 text-sm">
+            <ul className="mt-2.5 text-sm">
               {SUPPORT_LINKS.map((link) => (
                 <li key={link.name}>
                   {/* The deletion page is a static file, so it needs a full page load */}
                   {link.external ? (
                     <a
                       href={link.to}
-                      className="inline-flex min-h-11 items-center hover:text-white transition-colors"
+                      className="inline-flex min-h-9 lg:min-h-7 items-center hover:text-white transition-colors"
                     >
                       {link.name}
                     </a>
                   ) : (
                     <Link
                       to={link.to}
-                      className="inline-flex min-h-11 items-center hover:text-white transition-colors"
+                      className="inline-flex min-h-9 lg:min-h-7 items-center hover:text-white transition-colors"
                     >
                       {link.name}
                     </Link>
@@ -172,10 +165,10 @@ export const Footer: React.FC = () => {
             </ul>
           </motion.div>
 
-          <motion.div variants={fadeUp} className="col-span-2 lg:col-span-1 relative">
+          <motion.div variants={fadeUp} className="relative lg:min-w-[220px]">
             <h3 className="text-[15px] font-semibold text-white">Get the App</h3>
-            <div className="mt-4 flex flex-row lg:flex-col flex-wrap items-start gap-3">
-              <GooglePlayBadge size="md" className="min-w-[160px]" />
+            <div className="mt-4 flex flex-col items-start gap-3">
+              <GooglePlayBadge size="md" className="sm:min-w-[160px]" />
             </div>
             <button
               type="button"
