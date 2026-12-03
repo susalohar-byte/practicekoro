@@ -859,7 +859,7 @@ describe('notifications', () => {
 
 describe('bookmarks', () => {
   it('maps bookmarks and caches the question copy locally', async () => {
-    queueTable('bookmarks', {
+    mockSupabase.rpc.mockResolvedValueOnce({
       data: [
         {
           id: 'b1',
@@ -898,11 +898,26 @@ describe('bookmarks', () => {
       explanation: 'why',
       isBookmarked: true,
     });
-    expect(callsTo('bookmarks')[0].chain).toContainEqual(['eq', 'user_id', 'u1']);
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('get_my_bookmarks');
+    // The questions table is never read directly: that path exposed answer keys
+    expect(callsTo('bookmarks')).toHaveLength(0);
+  });
+
+  it('lists bookmarks without question content on a database without the RPC', async () => {
+    mockSupabase.rpc.mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'no function' } });
+    queueTable('bookmarks', {
+      data: [{ id: 'b1', question_id: 'q1', note: null, created_at: '2026-10-01T00:00:00Z' }],
+    });
+    const list = await fetchBookmarks('u1');
+    expect(list).toEqual([{ id: 'b1', questionId: 'q1', note: null, createdAt: new Date('2026-10-01T00:00:00Z') }]);
+    const call = callsTo('bookmarks')[0].chain;
+    expect(call).toContainEqual(['select', 'id, question_id, note, created_at']);
+    expect(call).toContainEqual(['eq', 'user_id', 'u1']);
+    expect(Object.keys(readSavedQuestions('u1'))).toEqual([]);
   });
 
   it('throws bookmark read errors', async () => {
-    queueTable('bookmarks', { error: { message: 'x' } });
+    mockSupabase.rpc.mockResolvedValueOnce({ data: null, error: { message: 'x' } });
     await expect(fetchBookmarks('u1')).rejects.toEqual({ message: 'x' });
   });
 

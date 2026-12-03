@@ -58,6 +58,18 @@ select jsonb_build_object(
                                  where schemaname='public' and tablename='questions'
                                    and cmd='SELECT' and policyname ilike '%admin%'
                                ),
+  -- Only admins may SELECT questions directly. A student policy here (the old
+  -- "bookmarked questions" one) exposes correct_option before a test is submitted.
+  'questions_select_admin_only', not exists(
+                                 select 1 from pg_policies
+                                 where schemaname='public' and tablename='questions'
+                                   and permissive = 'PERMISSIVE'
+                                   and cmd in ('SELECT','ALL') and policyname not ilike '%admin%'
+                               ),
+  'bookmarks_rpc_authenticated_only', (
+                                 has_function_privilege('authenticated', 'public.get_my_bookmarks()', 'EXECUTE')
+                                 and not has_function_privilege('anon', 'public.get_my_bookmarks()', 'EXECUTE')
+                               ),
   'questions_no_anon_policy',  not exists(
                                  select 1 from pg_policies
                                  where schemaname='public' and tablename='questions'

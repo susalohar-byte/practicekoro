@@ -690,42 +690,27 @@ export async function fetchNotifications(): Promise<AppNotification[]> {
 }
 
 // ---------------------------------------------------------------------------
-// Bookmarks — public.bookmarks (own rows via RLS). Question text is not readable by
-// students outside a finished attempt, so a copy of the question is kept in this
-// browser for the Saved Questions page (the Flutter app keeps it on the phone).
+// Bookmarks — public.bookmarks (own rows via RLS). The questions table is not readable
+// by students, so get_my_bookmarks() returns the question only where the student has
+// already submitted a test containing it (the same rule as the solutions page). For any
+// other bookmark the copy kept in this browser is used (the Flutter app keeps it on the
+// phone).
 // ---------------------------------------------------------------------------
 
-const BOOKMARK_QUESTION_COLUMNS = `
-        id,
-        question_text,
-        question_bengali_text,
-        option_a,
-        option_b,
-        option_c,
-        option_d,
-        correct_option,
-        explanation,
-        explanation_bengali,
-        difficulty,
-        image_url`;
-const OPTION_IMAGE_COLUMNS = 'option_a_image_url, option_b_image_url, option_c_image_url, option_d_image_url';
+/** PostgREST / Postgres codes for "this function does not exist". */
+const MISSING_FUNCTION_CODES = new Set(['PGRST202', '42883']);
 
 export async function fetchBookmarks(userId: string): Promise<Bookmark[]> {
-  const read = (withOptionImages: boolean) =>
-    supabase
+  let { data, error } = await supabase.rpc('get_my_bookmarks');
+  // Database from before get_my_bookmarks(): list the bookmarks without question content
+  if (error && MISSING_FUNCTION_CODES.has(error.code ?? '')) {
+    ({ data, error } = await supabase
       .from('bookmarks')
-      .select(
-        `id, question_id, note, created_at, questions (${BOOKMARK_QUESTION_COLUMNS}${
-          withOptionImages ? `, ${OPTION_IMAGE_COLUMNS}` : ''
-        })`
-      )
+      .select('id, question_id, note, created_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-  let { data, error } = await read(true);
-  // Database without the option image columns yet: read as before
-  if (error && /option_[a-d]_image_url/i.test(error.message ?? '')) ({ data, error } = await read(false));
+      .order('created_at', { ascending: false }));
+  }
   if (error) throw error;
-  // The embed is many-to-one at runtime; the untyped client's parser guesses an array.
   return ((data ?? []) as unknown as BookmarkRow[]).map((r) => {
     if (r.questions) {
       const q = r.questions;
