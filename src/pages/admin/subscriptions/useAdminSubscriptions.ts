@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { setDemoItem } from '@/lib/demoStorage';
 import { csvCell } from '@/utils/csvExport';
 import { api } from '@/services/api';
 import type { SubscriptionPlan } from '@/types';
@@ -14,10 +15,7 @@ export function useAdminSubscriptions() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        'practicekoro_admin_subscriptions_v2',
-        JSON.stringify(subscriptionsList)
-      );
+      setDemoItem('practicekoro_admin_subscriptions_v2', JSON.stringify(subscriptionsList));
     } catch {
       // ignore
     }

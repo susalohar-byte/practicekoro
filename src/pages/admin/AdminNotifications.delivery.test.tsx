@@ -25,13 +25,11 @@ it(
       sentAt: '2026-09-15T10:00:00Z',
     }));
     render(<AdminNotifications />);
-    await waitFor(
-      () =>
-        expect(
-          JSON.parse(localStorage.getItem('practicekoro_admin_notifications_v5')!)
-        ).toHaveLength(100),
-      { timeout: 10000 }
-    );
+    await waitFor(() => expect(screen.getAllByText(/^Audit \d+$/).length).toBeGreaterThan(0), {
+      timeout: 10000,
+    });
+    // Production rows stay in memory; they are not copied into the browser's storage.
+    expect(localStorage.getItem('practicekoro_admin_notifications_v5')).toBeNull();
     expect(screen.getAllByText('Unavailable')).toHaveLength(4);
     for (const fake of ['96', '79', '20', '↑ 28%', '79%', '↑ 20%', '↓ 3%'])
       expect(screen.queryByText(fake)).not.toBeInTheDocument();

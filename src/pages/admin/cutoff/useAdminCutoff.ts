@@ -1,4 +1,5 @@
 import type { Exam, RecruitmentStage, StudentCategoryCode } from '@/types';
+import { setDemoItem } from '@/lib/demoStorage';
 import { requireSuccess } from '@/services/domains/admin.mutations';
 import React, { useState, useMemo, useEffect } from 'react';
 import { api } from '@/services/api';
@@ -38,7 +39,7 @@ export function useAdminCutoff() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('practicekoro_admin_cutoffs_v2', JSON.stringify(cutoffsList));
+      setDemoItem('practicekoro_admin_cutoffs_v2', JSON.stringify(cutoffsList));
     } catch {
       // ignore
     }

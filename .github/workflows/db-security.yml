@@ -5,6 +5,11 @@ on:
   # Called by db-migrations.yml after it applies migrations to production, so
   # the assertions run against the migrated schema (not racing the apply).
   workflow_call:
+    inputs:
+      after_apply:
+        description: Migrations were just applied, so run every assertion in this commit.
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'supabase/migrations/**'
@@ -22,13 +27,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Production has not had this change's migrations applied yet, so an
+      # assertion added together with a migration cannot pass before the merge.
+      #   Pull request with migrations: check production against the assertions
+      #     already on the base branch (nothing that holds today may break); the
+      #     new ones run after the apply.
+      #   Push to main with migrations: db-migrations.yml applies them and then
+      #     calls this workflow, so this run stands down instead of racing it.
+      - name: Choose the assertions to run
+        id: scope
+        env:
+          AFTER_APPLY: ${{ inputs.after_apply }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          if [ "$AFTER_APPLY" = "true" ]; then
+            echo "Migrations were just applied: running this commit's assertions."
+          elif [ "$EVENT" = "pull_request" ]; then
+            if git diff --name-only "origin/$BASE_REF...HEAD" -- supabase/migrations | grep -q .; then
+              git checkout "origin/$BASE_REF" -- supabase/tests
+              echo "::notice::This pull request adds migrations, so production is checked against the assertions on $BASE_REF. Its new assertions run after the migrations are applied."
+            fi
+          elif [ "$EVENT" = "push" ]; then
+            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+               && git diff --name-only "$BEFORE" HEAD -- supabase/migrations | grep -q .; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::This push also changes migrations: DB Migrations runs the assertions after it applies them."
+            fi
+          fi
 
       - name: Install psql
+        if: steps.scope.outputs.skip != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client
 
       - name: Run RLS/security assertions against Supabase
+        if: steps.scope.outputs.skip != 'true'
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

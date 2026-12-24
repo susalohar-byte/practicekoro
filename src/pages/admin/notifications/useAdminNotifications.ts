@@ -1,4 +1,5 @@
 import { csvCell } from '@/utils/csvExport';
+import { setDemoItem } from '@/lib/demoStorage';
 import { runConfirmedBatch, requireSuccess } from '@/services/domains/admin.mutations';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { notificationDateInput, notificationDateMatches } from '@/utils/adminNotificationDates';
@@ -34,10 +35,7 @@ export function useAdminNotifications() {
   // Sync state to local storage
   useEffect(() => {
     try {
-      localStorage.setItem(
-        'practicekoro_admin_notifications_v5',
-        JSON.stringify(notificationsList)
-      );
+      setDemoItem('practicekoro_admin_notifications_v5', JSON.stringify(notificationsList));
     } catch {
       // ignore
     }

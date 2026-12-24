@@ -127,4 +127,6 @@ jobs:
     name: RLS/security assertions after apply
     needs: apply
     uses: ./.github/workflows/db-security.yml
+    with:
+      after_apply: true
     secrets: inherit

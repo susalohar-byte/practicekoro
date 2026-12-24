@@ -1,4 +1,5 @@
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { setDemoItem } from '@/lib/demoStorage';
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { api } from '@/services/api';
 import type { AdminSubscriptionRow, AdminDashboardV2Stats } from '@/types';
@@ -26,7 +27,7 @@ export function useAdminSubscriptionPlans() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('practicekoro_admin_plans_v2', JSON.stringify(plans));
+      setDemoItem('practicekoro_admin_plans_v2', JSON.stringify(plans));
     } catch {
       // ignore
     }

@@ -1,4 +1,5 @@
 import { csvCell } from '@/utils/csvExport';
+import { setDemoItem } from '@/lib/demoStorage';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { api } from '@/services/api';
 import type { CouponItem } from '@/types';
@@ -22,7 +23,7 @@ export function useAdminCoupons() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('practicekoro_admin_coupons_v2', JSON.stringify(couponsList));
+      setDemoItem('practicekoro_admin_coupons_v2', JSON.stringify(couponsList));
     } catch {
       // ignore
     }

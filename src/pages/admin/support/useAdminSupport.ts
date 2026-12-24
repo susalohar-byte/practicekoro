@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { setDemoItem } from '@/lib/demoStorage';
 import { api } from '@/services/api';
 import type { SupportTicketItem } from '@/types';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -21,7 +22,7 @@ export function useAdminSupport() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('practicekoro_admin_support_v2', JSON.stringify(ticketsList));
+      setDemoItem('practicekoro_admin_support_v2', JSON.stringify(ticketsList));
     } catch {
       // ignore
     }
