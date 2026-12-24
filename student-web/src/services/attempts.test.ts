@@ -115,6 +115,25 @@ describe('startAttempt', () => {
     });
   });
 
+  it('moves the start onto this device clock when the clocks differ', async () => {
+    vi.useFakeTimers();
+    try {
+      // Server: started 10:00, now 10:20. This device believes it is 10:35.
+      vi.setSystemTime(new Date('2026-10-25T10:35:00Z'));
+      rpcOk({
+        attempt_id: 'a1',
+        start_time: '2026-10-25T10:00:00Z',
+        server_time: '2026-10-25T10:20:00Z',
+        duration_minutes: 60,
+      });
+      const a = await startAttempt('t1');
+      const elapsedMinutes = (Date.now() - a.startedAt.getTime()) / 60000;
+      expect(elapsedMinutes).toBe(20);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects a response without an attempt id or a valid start time', async () => {
     rpcOk({ start_time: '2026-10-25T10:00:00Z' });
     await expect(startAttempt('t')).rejects.toBeInstanceOf(AppError);

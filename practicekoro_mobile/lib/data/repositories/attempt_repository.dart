@@ -44,9 +44,16 @@ class AttemptRepository {
         'The test could not be started. Please retry.',
       );
     }
+    // The timer is "this phone's clock minus startedAt". The start is moved by
+    // the difference between the two clocks, so the countdown matches the
+    // server's even when the phone's clock is wrong.
     return ServerAttempt(
       id: id,
-      startedAt: started.toLocal(),
+      startedAt: onDeviceClock(
+        started,
+        serverNow: DateTime.tryParse(res['server_time']?.toString() ?? ''),
+        deviceNow: DateTime.now(),
+      ),
       durationMinutes: (res['duration_minutes'] as num?)?.toInt() ?? 0,
     );
   }
@@ -65,6 +72,18 @@ class AttemptRepository {
   /// Newest autosave per attempt, so a retry never overwrites a later save
   /// with older answers.
   static final Map<String, int> _saveSeq = {};
+
+  /// The server's start time expressed on this phone's clock. An older server
+  /// that sends no `server_time` leaves the start as it is.
+  @visibleForTesting
+  static DateTime onDeviceClock(
+    DateTime started, {
+    required DateTime? serverNow,
+    required DateTime deviceNow,
+  }) {
+    final local = started.toLocal();
+    return serverNow == null ? local : local.add(deviceNow.difference(serverNow));
+  }
 
   /// Autosave. Never throws, and retries once: a submit that reaches the server
   /// after the deadline is graded from the answers saved here, not from the

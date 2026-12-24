@@ -32,6 +32,7 @@ interface QuestionRow extends Row {
 interface StartAttemptRow {
   attempt_id?: string | null;
   start_time?: string | null;
+  server_time?: string | null;
   duration_minutes?: Numeric;
 }
 
@@ -134,10 +135,14 @@ export async function startAttempt(testId: string): Promise<ServerAttempt> {
   if (!r.attempt_id || !started || Number.isNaN(started.getTime())) {
     throw new AppError('The test could not be started. Please retry.');
   }
+  // The timer is "this device's clock minus startedAt". The start is moved by the difference
+  // between the two clocks, so the countdown matches the server's even on a wrong device clock.
+  const serverNow = r.server_time ? new Date(r.server_time).getTime() : Number.NaN;
+  const clockSkewMs = Number.isFinite(serverNow) ? Date.now() - serverNow : 0;
   return {
     id: String(r.attempt_id),
     testId,
-    startedAt: started,
+    startedAt: new Date(started.getTime() + clockSkewMs),
     durationMinutes: num(r.duration_minutes) ?? 0,
   };
 }

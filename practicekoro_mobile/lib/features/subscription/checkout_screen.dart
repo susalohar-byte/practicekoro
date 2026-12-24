@@ -18,6 +18,9 @@ class CheckoutScreen extends ConsumerStatefulWidget {
   /// screen is one tap. The order summary stays underneath if the student cancels.
   final bool autoPay;
 
+  /// `extra` value the Plans screen pushes with to ask for [autoPay].
+  static const autoPayExtra = 'auto-pay';
+
   const CheckoutScreen({super.key, required this.planId, this.autoPay = false});
 
   @override
