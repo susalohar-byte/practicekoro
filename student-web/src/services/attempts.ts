@@ -150,20 +150,36 @@ function payload(answers: Record<string, OptionLetter>) {
   }));
 }
 
-/** Autosave; failures are ignored because submit sends every answer again. */
+/** Newest autosave per attempt, so a retry never overwrites a later save with older answers. */
+const saveSeq = new Map<string, number>();
+const SAVE_RETRY_MS = 1500;
+
+/**
+ * Autosave. Never throws, and retries once: a submit that reaches the server after the
+ * deadline is graded from the answers saved here, not from the ones sent with it.
+ */
 export async function saveAnswers(
   attemptId: string,
   answers: Record<string, OptionLetter>,
   seconds: number
 ): Promise<void> {
-  try {
-    await supabase.rpc('save_test_answers', {
-      p_attempt_id: attemptId,
-      p_answers: payload(answers),
-      p_time_spent_seconds: Math.max(0, Math.round(seconds)),
-    });
-  } catch {
-    /* submit resends everything */
+  const seq = (saveSeq.get(attemptId) ?? 0) + 1;
+  saveSeq.set(attemptId, seq);
+  const args = {
+    p_attempt_id: attemptId,
+    p_answers: payload(answers),
+    p_time_spent_seconds: Math.max(0, Math.round(seconds)),
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { error } = await supabase.rpc('save_test_answers', args);
+      if (!error) return;
+    } catch {
+      /* retried below */
+    }
+    if (attempt > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, SAVE_RETRY_MS));
+    if (saveSeq.get(attemptId) !== seq) return;
   }
 }
 
