@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { setDemoItem } from '@/lib/demoStorage';
 import { api } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -29,7 +30,7 @@ export function useAdminStaff() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('practicekoro_admin_staff_users_v2', JSON.stringify(adminUsers));
+      setDemoItem('practicekoro_admin_staff_users_v2', JSON.stringify(adminUsers));
     } catch {
       // ignore
     }
