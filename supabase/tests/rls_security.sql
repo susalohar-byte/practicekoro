@@ -70,6 +70,13 @@ select jsonb_build_object(
                                  has_function_privilege('authenticated', 'public.get_my_bookmarks()', 'EXECUTE')
                                  and not has_function_privilege('anon', 'public.get_my_bookmarks()', 'EXECUTE')
                                ),
+  -- 20261224090000: a student cannot set their own Live Test score or rank
+  'live_participant_result_guarded', exists(
+                                 select 1 from pg_trigger
+                                 where tgrelid = 'public.live_test_participants'::regclass
+                                   and tgname = 'guard_live_participant_result'
+                                   and tgenabled <> 'D'
+                               ),
   'questions_no_anon_policy',  not exists(
                                  select 1 from pg_policies
                                  where schemaname='public' and tablename='questions'

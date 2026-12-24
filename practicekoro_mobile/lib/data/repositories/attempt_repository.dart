@@ -62,23 +62,37 @@ class AttemptRepository {
           },
       ];
 
-  /// Autosave; failures are ignored because submit sends every answer again.
+  /// Newest autosave per attempt, so a retry never overwrites a later save
+  /// with older answers.
+  static final Map<String, int> _saveSeq = {};
+
+  /// Autosave. Never throws, and retries once: a submit that reaches the server
+  /// after the deadline is graded from the answers saved here, not from the
+  /// ones sent with it.
   Future<void> save(
     String attemptId,
     Map<String, String> answers,
     int seconds,
   ) async {
-    try {
-      final payload = formatAnswersPayload(answers);
-      await _db.rpc(
-        'save_test_answers',
-        params: {
-          'p_attempt_id': attemptId,
-          'p_answers': payload,
-          'p_time_spent_seconds': seconds,
-        },
-      );
-    } catch (_) {}
+    final seq = (_saveSeq[attemptId] ?? 0) + 1;
+    _saveSeq[attemptId] = seq;
+    final params = {
+      'p_attempt_id': attemptId,
+      'p_answers': formatAnswersPayload(answers),
+      'p_time_spent_seconds': seconds,
+    };
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await _db
+            .rpc('save_test_answers', params: params)
+            .timeout(const Duration(seconds: 10));
+        return;
+      } catch (_) {
+        if (attempt > 0) return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      if (_saveSeq[attemptId] != seq) return;
+    }
   }
 
   /// Grades on the server and caches the result for the Result screen.

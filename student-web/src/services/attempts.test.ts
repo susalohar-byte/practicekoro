@@ -150,9 +150,46 @@ describe('saveAnswers / submitAttempt', () => {
     );
   });
 
-  it('swallows autosave failures', async () => {
-    mockSupabase.rpc.mockRejectedValueOnce(new Error('offline'));
-    await expect(saveAnswers('a1', { q: 'A' }, 1)).resolves.toBeUndefined();
+  it('retries a failed autosave once and never throws', async () => {
+    vi.useFakeTimers();
+    try {
+      mockSupabase.rpc.mockRejectedValueOnce(new Error('offline'));
+      rpcOk(null);
+      const saved = saveAnswers('a-retry', { q: 'A' }, 1);
+      await vi.advanceTimersByTimeAsync(2000);
+      await expect(saved).resolves.toBeUndefined();
+      expect(mockSupabase.rpc).toHaveBeenCalledTimes(2);
+
+      mockSupabase.rpc.mockClear();
+      rpcErr({ message: 'timeout' });
+      rpcErr({ message: 'timeout' });
+      const failed = saveAnswers('a-retry', { q: 'A' }, 1);
+      await vi.advanceTimersByTimeAsync(2000);
+      await expect(failed).resolves.toBeUndefined();
+      expect(mockSupabase.rpc).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops the retry when a newer autosave has started', async () => {
+    vi.useFakeTimers();
+    try {
+      mockSupabase.rpc.mockRejectedValueOnce(new Error('offline'));
+      const first = saveAnswers('a-newer', { q1: 'A' }, 1);
+      await vi.advanceTimersByTimeAsync(100);
+      rpcOk(null);
+      await saveAnswers('a-newer', { q1: 'A', q2: 'B' }, 2);
+      await vi.advanceTimersByTimeAsync(2000);
+      await first;
+      expect(mockSupabase.rpc).toHaveBeenCalledTimes(2);
+      expect(mockSupabase.rpc).toHaveBeenLastCalledWith(
+        'save_test_answers',
+        expect.objectContaining({ p_time_spent_seconds: 2 })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('submits every answer and accepts a graded response', async () => {
