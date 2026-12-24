@@ -6,6 +6,7 @@ import '../../core/components/ui.dart';
 import '../../data/models/subscription_model.dart';
 import '../../data/repositories/profile_repository.dart';
 import '../../data/repositories/subscription_repository.dart';
+import 'checkout_screen.dart';
 
 class PlansScreen extends ConsumerStatefulWidget {
   const PlansScreen({super.key});
@@ -77,7 +78,10 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                       _UpgradeOfferCard(
                         option: option,
                         onUpgrade: () =>
-                            context.push('/checkout/${option.planId}?pay=1'),
+                            context.push(
+                              '/checkout/${option.planId}',
+                              extra: CheckoutScreen.autoPayExtra,
+                            ),
                       ),
                       const SizedBox(height: 16),
                     ]
@@ -196,7 +200,10 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                                               plan.durationDays))),
                             onSelect: () {
                               if (!plan.isFree) {
-                                context.push('/checkout/${plan.id}?pay=1');
+                                context.push(
+                                  '/checkout/${plan.id}',
+                                  extra: CheckoutScreen.autoPayExtra,
+                                );
                               }
                             },
                           ),

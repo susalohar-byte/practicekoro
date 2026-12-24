@@ -321,7 +321,9 @@ final appRouter = GoRouter(
         final planId = state.pathParameters['planId'] ?? '';
         return CheckoutScreen(
           planId: planId,
-          autoPay: state.uri.queryParameters['pay'] == '1',
+          // Only set by the Plans screen. A link opened from outside the app
+          // cannot carry `extra`, so it can show a plan but not start a payment.
+          autoPay: state.extra == CheckoutScreen.autoPayExtra,
         );
       },
     ),
