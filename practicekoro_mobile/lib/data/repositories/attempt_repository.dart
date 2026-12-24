@@ -376,9 +376,13 @@ class AttemptRepository {
   static int? _int(Object? v) =>
       v is num ? v.toInt() : int.tryParse(v?.toString() ?? '');
 
+  /// A request that hangs on a bad connection fails after this long, so the
+  /// student sees an error and can retry rather than wait on a spinner.
+  static const _requestTimeout = Duration(seconds: 30);
+
   static Future<Object?> _call(Future<Object?> Function() run) async {
     try {
-      return await run();
+      return await run().timeout(_requestTimeout);
     } on PostgrestException catch (e) {
       throw AttemptFailure(_friendly(e));
     } catch (e) {

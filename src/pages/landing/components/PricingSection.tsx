@@ -5,7 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { RevealGroup, popIn, hoverLift } from './Reveal';
 import { ArrowRight, Check, Crown } from 'lucide-react';
-import { api } from '@/services/api';
+// Only the plans query is needed here; '@/services/api' would pull the whole admin service layer.
+import { subscriptionApi } from '@/services/domains/subscription';
 import type { SubscriptionPlan } from '@/types';
 import { SectionHeading } from './SectionHeading';
 
@@ -61,7 +62,7 @@ export const PricingSection: React.FC = () => {
     isError,
   } = useQuery({
     queryKey: ['landing', 'subscription-plans'],
-    queryFn: () => api.getSubscriptionPlans(false),
+    queryFn: () => subscriptionApi.getSubscriptionPlans(false),
     staleTime: 5 * 60 * 1000,
   });
 

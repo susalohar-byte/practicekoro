@@ -2,10 +2,14 @@ import { AppRouteLoadingFallback } from '@/components/admin/AdminSkeleton';
 import { LEGAL_DOCUMENTS } from '@/pages/legal/legalContent';
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { AdminLayout } from '@/components/layout/AdminLayout';
 import { AdminRoute, PublicOnlyRoute } from '@/components/layout/ProtectedRoute';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 
+// The admin shell (sidebar, header, their data hooks) is only needed under /admin, so it
+// stays out of the bundle the landing page downloads.
+const AdminLayout = lazyWithRetry(() =>
+  import('@/components/layout/AdminLayout').then((module) => ({ default: module.AdminLayout }))
+);
 const Login = lazyWithRetry(() =>
   import('@/pages/auth/Login').then((module) => ({ default: module.Login }))
 );

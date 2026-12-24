@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/components/ui.dart';
+import '../../core/screen_guard.dart';
 import '../../data/datasources/local_storage.dart';
 import '../../data/models/question_model.dart';
 import '../../data/models/test_model.dart';
@@ -54,6 +55,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
   @override
   void initState() {
     super.initState();
+    ScreenGuard.setSecure(true);
     if (_onServer) _startServerAttempt();
   }
 
@@ -100,6 +102,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
 
   @override
   void dispose() {
+    ScreenGuard.setSecure(false);
     _timer?.cancel();
     _palette.dispose();
     super.dispose();
