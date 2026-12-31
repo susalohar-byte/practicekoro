@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   startAttempt: vi.fn(),
   fetchQuestions: vi.fn(),
   saveAnswers: vi.fn(),
+  fetchSavedAnswers: vi.fn(),
   submitAttempt: vi.fn(),
 }));
 
@@ -74,6 +75,7 @@ beforeEach(() => {
   localStorage.clear();
   for (const fn of Object.values(api)) fn.mockReset();
   api.saveAnswers.mockResolvedValue(undefined);
+  api.fetchSavedAnswers.mockResolvedValue({});
 });
 
 afterEach(() => cleanup());
@@ -204,7 +206,26 @@ describe('TestRunnerPage — answering', () => {
     expect(clear.disabled).toBe(false);
     fireEvent.click(clear);
     expect(option('A').getAttribute('aria-checked')).toBe('false');
-    expect(api.saveAnswers).toHaveBeenLastCalledWith('att-1', {}, expect.any(Number));
+    // The clear is sent as null so the server drops the answer it saved earlier.
+    expect(api.saveAnswers).toHaveBeenLastCalledWith('att-1', { q1: null }, expect.any(Number));
+  });
+
+  it('resumes from the answers the server saved, with this device draft on top', async () => {
+    api.fetchSavedAnswers.mockResolvedValue({ q1: 'C', q2: 'D' });
+    saveDraft('att-1', { answers: { q1: 'A' }, marked: [], index: 0 });
+    renderRunner();
+    await screen.findByText('Question 1 of 3');
+    expect(api.fetchSavedAnswers).toHaveBeenCalledWith('att-1');
+    expect(option('A').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    await screen.findByText('Question 2 of 3');
+    expect(option('D').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('still starts when the saved answers cannot be loaded', async () => {
+    api.fetchSavedAnswers.mockRejectedValue(new Error('offline'));
+    renderRunner();
+    expect(await screen.findByText('Question 1 of 3')).toBeTruthy();
   });
 
   it('moves with Next/Previous and the palette, and shows Submit on the last question', async () => {

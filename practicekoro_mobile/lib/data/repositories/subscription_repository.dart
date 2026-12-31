@@ -31,7 +31,7 @@ final studentSubscriptionProvider =
     if (profile.isPro != isActive) {
       await ref
           .read(studentProfileProvider.notifier)
-          .save(profile.copyWith(isPro: isActive));
+          .setProLocally(isActive);
     }
   }
   return result.model;

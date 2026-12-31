@@ -16,9 +16,12 @@ export function friendlyError(err: unknown, fallback = 'Something went wrong. Pl
   if (err instanceof AppError) return err.message;
   const e = (err ?? {}) as PgLike;
   const m = (e.message ?? '').toLowerCase();
-  if (e.code === '40300' || m.includes('pro pass')) {
+  if (m.includes('pro pass')) {
     return 'This test is part of PracticeKoro Pro. Upgrade to unlock it.';
   }
+  // 40300 is also "already taken this Live Test", "not open right now" and similar; the
+  // server's sentence is the one to show.
+  if (e.code === '40300') return (e.message ?? '').replace(/^Forbidden:\s*/i, '') || fallback;
   if (e.code === '40400' || m.includes('not found')) return 'This test is not available right now.';
   if (e.code === '40100' || m.includes('authentication')) return 'Please log in again to continue.';
   if (m.includes('failed to fetch') || m.includes('network')) {

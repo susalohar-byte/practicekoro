@@ -148,7 +148,8 @@ export function parseQuestionsTxt(
   const blocks: string[] = [];
   let currentBlock: string[] = [];
 
-  const startRegex = /^(?:(?:Q(?:uestion)?\s*)?[0-9০-৯]+[-.:)]\s*)/i;
+  // "2.5 km" is a number, not question 2: the separator may not be followed by a digit.
+  const startRegex = /^(?:(?:Q(?:uestion)?\s*)?[0-9০-৯]+[-.:)](?![0-9০-৯])\s*)/i;
   const blockOptionRegex = /^\s*(?:\(([a-dA-D])\)|([a-dA-D])[.)])\s*(.*)$/;
   const blockExplanationRegex =
     /^\s*(?:Explanation|ব্যাখ্যা|Short\s*Notes|শর্ট\s*নোটস|Notes?)\s*(?:[:\-–—]\s*(.*))?$/i;
@@ -168,11 +169,19 @@ export function parseQuestionsTxt(
     return false;
   };
 
+  // A question that lists numbered statements ("1. The Earth is round." / "2. ...") before its
+  // options is one question. A numbered line therefore starts a new one only once the current
+  // block has reached its options or answer; until then it belongs to the question text.
+  const reachedOptions = (block: string[]): boolean =>
+    block.some((l) => /(^|\s)\(?[a-dA-D][.)]\s|^\s*(?:Ans(?:wer)?|উত্তর)\b/i.test(l));
+
   let inExplanation = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const isNewQuestionStart =
-      startRegex.test(line.trim()) && (!inExplanation || startsQuestionWithOptions(i));
+      startRegex.test(line.trim()) &&
+      (!inExplanation || startsQuestionWithOptions(i)) &&
+      (currentBlock.join('').trim() === '' || reachedOptions(currentBlock));
 
     if (isNewQuestionStart) inExplanation = false;
     else if (blockExplanationRegex.test(line.trim())) inExplanation = true;

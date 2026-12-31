@@ -126,7 +126,10 @@ export default function CheckoutPage() {
         modal: {
           ondismiss: () => {
             setStage('idle');
-            toast('Payment was cancelled. No amount was deducted.');
+            // The window can be closed after a UPI app has already taken the money, before
+            // Razorpay reports back. The pass is rechecked rather than promising nothing was paid.
+            toast('Payment was not completed. If money was deducted, your Pro Pass will activate automatically.');
+            void refreshPass().catch(() => undefined);
           },
         },
       });

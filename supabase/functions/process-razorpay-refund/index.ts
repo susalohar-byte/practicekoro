@@ -30,13 +30,18 @@ Deno.serve(async (req: Request) => {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
   };
-  if (
-    requestOrigin &&
-    (effectiveOrigins.includes(requestOrigin) || requestOrigin.includes('localhost'))
-  ) {
+  // Listed origins, plus a local dev server by exact host. "includes('localhost')" also matched
+  // https://localhost.example.com, and every other origin used to be answered with "*".
+  const isLocalDev = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin ?? '');
+  const originAllowed = !requestOrigin || effectiveOrigins.includes(requestOrigin) || isLocalDev;
+  if (requestOrigin && originAllowed) {
     corsHeaders['Access-Control-Allow-Origin'] = requestOrigin;
-  } else {
-    corsHeaders['Access-Control-Allow-Origin'] = '*';
+  }
+  if (!originAllowed) {
+    return new Response(JSON.stringify({ error: 'Origin not allowed.' }), {
+      status: 403,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   if (req.method === 'OPTIONS') {
@@ -225,7 +230,9 @@ Deno.serve(async (req: Request) => {
     serviceClient
       .from('payments')
       .update({ status: 'completed', updated_at: new Date().toISOString() })
-      .eq('id', payment.id);
+      .eq('id', payment.id)
+      // A refund the webhook recorded in the meantime must stay recorded.
+      .is('refund_id', null);
   const failAndRelease = async (status: number, body: Record<string, unknown>) => {
     await releaseClaim();
     return new Response(JSON.stringify(body), {

@@ -289,7 +289,14 @@ export default function SolutionsPage() {
               label="Filter questions"
               className="lg:flex-wrap lg:overflow-visible"
               value={filter}
-              onChange={setFilter}
+              onChange={(next) => {
+                // An empty filter would leave the previous question on screen under "0 / 0".
+                if (next !== 'all' && counts[next] === 0) {
+                  toast(`No ${next} questions in this test.`);
+                  return;
+                }
+                setFilter(next);
+              }}
               options={[
                 { value: 'all', label: 'All', count: all.length },
                 { value: 'correct', label: 'Correct', count: counts.correct },

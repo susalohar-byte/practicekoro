@@ -812,12 +812,17 @@ export function useAdminStudents() {
     try {
       const plans = await api.getSubscriptionPlans(true);
       const targetDays = tier === '1 Year' ? 365 : tier === '6 Months' ? 180 : 30;
-      const matchedPlan =
-        plans.find((p) => p.durationDays === targetDays) ||
-        plans.find((p) => p.id !== 'plan_free') ||
-        plans[0];
+      // Only a paid, active plan of exactly this length. The Free plan also lasts 365 days and
+      // sorts first, so matching on length alone granted Free for "1 Year"; and falling back to
+      // some other plan would grant a different length than the button says.
+      const matchedPlan = plans.find(
+        (p) => p.isActive && p.price > 0 && p.id !== 'plan_free' && p.durationDays === targetDays
+      );
       if (!matchedPlan) {
-        showToast('error', 'No active subscription plans configured.');
+        showToast(
+          'error',
+          `No active paid plan of ${targetDays} days is configured. Create one under Subscription Plans first.`
+        );
         return;
       }
 

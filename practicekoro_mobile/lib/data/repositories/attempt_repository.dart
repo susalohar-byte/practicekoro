@@ -69,6 +69,27 @@ class AttemptRepository {
           },
       ];
 
+  /// Answers the server already holds for an attempt in progress (autosaved
+  /// from this or another phone, or from the web). A resumed test starts from
+  /// these, so they are not graded as skipped when this phone submits.
+  Future<Map<String, String>> savedAnswers(String attemptId) async {
+    try {
+      final rows = await _db
+          .from('attempt_answers')
+          .select('question_id, selected_option')
+          .eq('attempt_id', attemptId)
+          .not('selected_option', 'is', null)
+          .timeout(const Duration(seconds: 10));
+      return {
+        for (final r in (rows as List).cast<Map<String, dynamic>>())
+          if ((r['selected_option']?.toString() ?? '').isNotEmpty)
+            r['question_id'].toString(): r['selected_option'].toString(),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
   /// Newest autosave per attempt, so a retry never overwrites a later save
   /// with older answers.
   static final Map<String, int> _saveSeq = {};
@@ -91,13 +112,21 @@ class AttemptRepository {
   Future<void> save(
     String attemptId,
     Map<String, String> answers,
-    int seconds,
-  ) async {
+    int seconds, {
+    Set<String> cleared = const {},
+  }) async {
     final seq = (_saveSeq[attemptId] ?? 0) + 1;
     _saveSeq[attemptId] = seq;
     final params = {
       'p_attempt_id': attemptId,
-      'p_answers': formatAnswersPayload(answers),
+      'p_answers': [
+        ...formatAnswersPayload(answers),
+        // The server only updates the questions it is sent, and grades a late
+        // submit from what it saved, so a cleared answer is sent as null.
+        for (final id in cleared)
+          if (!answers.containsKey(id))
+            {'questionId': id, 'selectedOption': null},
+      ],
       'p_time_spent_seconds': seconds,
     };
     for (var attempt = 0; attempt < 2; attempt++) {

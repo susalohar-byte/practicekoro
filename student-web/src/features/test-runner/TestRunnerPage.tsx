@@ -23,6 +23,7 @@ import {
   clearDraft,
   fetchQuestions,
   loadDraft,
+  fetchSavedAnswers,
   saveAnswers,
   saveDraft,
   startAttempt,
@@ -93,8 +94,11 @@ export default function TestRunnerPage() {
     try {
       const a = await startAttempt(testId);
       const draft = loadDraft(a.id);
+      // Answers autosaved from another device (or before this browser's storage was cleared)
+      // come back from the server; this device's own draft wins where both have one.
+      const saved = await fetchSavedAnswers(a.id).catch(() => ({}));
+      setAnswers({ ...saved, ...(draft?.answers ?? {}) });
       if (draft) {
-        setAnswers(draft.answers ?? {});
         setMarked(new Set(draft.marked ?? []));
         setIndex(draft.index ?? 0);
       }
@@ -156,7 +160,9 @@ export default function TestRunnerPage() {
     else delete next[questionId];
     setAnswers(next);
     // Autosave on every pick or clear (save_test_answers); submit resends everything.
-    void saveAnswers(attempt.id, next, spentSeconds);
+    // A clear is sent as null: the server only updates the questions it is given, and a late
+    // submit is graded from what it has saved.
+    void saveAnswers(attempt.id, option ? next : { ...next, [questionId]: null }, spentSeconds);
   };
 
   const toggleMark = (questionId: string) =>

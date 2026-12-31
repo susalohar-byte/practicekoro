@@ -20,8 +20,10 @@ export default function BookmarksPage() {
   const queryClient = useQueryClient();
   const bookmarks = useBookmarks();
   const [version, setVersion] = useState(0);
+  // fetchBookmarks writes the saved copies while it loads, so they are read again when it lands.
+  const loadedAt = bookmarks.dataUpdatedAt;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const local = useMemo(() => (user ? readSavedQuestions(user.id) : {}), [user, version]);
+  const local = useMemo(() => (user ? readSavedQuestions(user.id) : {}), [user, version, loadedAt]);
 
   const items = (bookmarks.data ?? []).map((b) => ({ b, q: local[b.questionId] }));
   const withContent = items.filter((i) => i.q);
