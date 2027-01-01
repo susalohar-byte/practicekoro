@@ -1407,20 +1407,21 @@ class _SubjectAvatarCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 4),
-
-              // Question Count (e.g. 2.4K Qs)
-              Text(
-                qCount,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF64748B),
-                  letterSpacing: -0.1,
+              // Question count (e.g. 1.7K Qs); nothing when it is not known.
+              if (qCount.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  qCount,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF64748B),
+                    letterSpacing: -0.1,
+                  ),
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
                 ),
-                maxLines: 1,
-                textAlign: TextAlign.center,
-              ),
+              ],
             ],
           ),
         ),
@@ -1582,7 +1583,9 @@ Widget _buildSubjectIcon(String name) {
 }
 
 String _formatQuestionCount(int count) {
-  if (count <= 0) return '0 Qs';
+  // No count (older saved copy, or a subject with no tests yet) shows no
+  // line at all; "0 Qs" under every subject read as "this subject is empty".
+  if (count <= 0) return '';
   if (count >= 1000) {
     final k = count / 1000.0;
     final formatted = k.toStringAsFixed(1);

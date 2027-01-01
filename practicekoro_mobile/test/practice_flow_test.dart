@@ -70,6 +70,39 @@ void main() {
       expect(subject.totalTests, 3);
     });
 
+    test('SubjectModel totals the questions of its published tests', () {
+      final subject = SubjectModel.fromJson({
+        'id': 'wbp-history',
+        'name': 'Indian History',
+        'chapters': [
+          {'count': 23},
+        ],
+        'tests': [
+          {'total_questions': 10},
+          {'total_questions': 25},
+          {'total_questions': null},
+        ],
+      });
+      expect(subject.totalTests, 3);
+      expect(subject.totalQuestions, 35);
+
+      // A subject with no tests yet has nothing to count.
+      final empty = SubjectModel.fromJson({'id': 's', 'name': 'Polity', 'tests': []});
+      expect(empty.totalTests, 0);
+      expect(empty.totalQuestions, 0);
+
+      // An older saved copy only carries the number of tests.
+      final old = SubjectModel.fromJson({
+        'id': 's',
+        'name': 'Geography',
+        'tests': [
+          {'count': 81},
+        ],
+      });
+      expect(old.totalTests, 81);
+      expect(old.totalQuestions, 0);
+    });
+
     test('TopicModel parses Supabase chapters row with parentheses for Bengali title', () {
       final json = {
         'id': 'wbp-hist-indus',
