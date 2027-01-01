@@ -336,7 +336,9 @@ class CatalogRepository {
       _catalogMaxAge,
       (db) => db
           .from('subjects')
-          .select('*, chapters(count), tests(count)')
+          // One row per published test, so the Home cards can show how many
+          // questions each subject has (there is no such column on subjects).
+          .select('*, chapters(count), tests(total_questions)')
           .eq('is_active', true)
           .order('order_index', ascending: true),
       forceRefresh: forceRefresh,

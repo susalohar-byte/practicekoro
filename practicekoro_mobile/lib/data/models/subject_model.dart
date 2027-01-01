@@ -29,11 +29,25 @@ class SubjectModel {
         ? (chaptersList[0]['count'] as num?)?.toInt()
         : null;
 
+    // `tests` arrives either as `[{count: n}]` (older saved copies) or as one
+    // row per published test, `[{total_questions: n}, …]`. The second form also
+    // gives the number of questions a student can practise in the subject.
     final testsList = json['tests'] as List?;
-    final countFromTests = (testsList != null &&
-            testsList.isNotEmpty &&
-            testsList[0] is Map)
+    final testRows = (testsList ?? const [])
+        .whereType<Map>()
+        .where((t) => t.containsKey('total_questions'))
+        .toList();
+    final perTest = testsList != null && testRows.length == testsList.length;
+    final countFromTests = perTest
+        ? testRows.length
+        : (testsList != null && testsList.isNotEmpty && testsList[0] is Map)
         ? (testsList[0]['count'] as num?)?.toInt()
+        : null;
+    final questionsInTests = perTest
+        ? testRows.fold<int>(
+            0,
+            (sum, t) => sum + ((t['total_questions'] as num?)?.toInt() ?? 0),
+          )
         : null;
 
     final chCount = countFromChapters ??
@@ -60,7 +74,8 @@ class SubjectModel {
       nameBengali: bnName,
       slug: json['slug']?.toString() ?? '',
       iconName: json['icon_name']?.toString() ?? json['icon_url']?.toString(),
-      totalQuestions: (json['total_questions'] as num?)?.toInt() ?? 0,
+      totalQuestions:
+          questionsInTests ?? (json['total_questions'] as num?)?.toInt() ?? 0,
       chapterCount: chCount,
       totalTests: tTests,
       orderIndex: (json['order_index'] as num?)?.toInt() ?? 0,
