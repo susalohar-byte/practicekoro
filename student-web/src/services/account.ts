@@ -229,7 +229,12 @@ export async function saveProfile(userId: string, update: ProfileUpdate): Promis
   }
   const meta: Row = { ...update };
   if ('category' in update) meta.caste = update.category;
-  if ('avatar_url' in update) meta.custom_avatar_url = update.avatar_url;
+  if ('avatar_url' in update) {
+    meta.custom_avatar_url = update.avatar_url;
+    // user_metadata.avatar_url is the photo Google gave the account. Writing the uploaded
+    // one over it lost the original and made an uploaded photo look like "not custom".
+    delete meta.avatar_url;
+  }
   const { error: metaError } = await supabase.auth.updateUser({ data: meta });
   if (metaError) throw metaError;
 }

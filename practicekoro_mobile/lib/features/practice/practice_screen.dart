@@ -147,6 +147,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen>
       body: RefreshIndicator(
         color: UI.primary,
         onRefresh: () async {
+          ref.read(catalogRepositoryProvider).refreshCatalog();
           ref.invalidate(subjectsProvider);
           ref.invalidate(topicsProvider(null));
         },

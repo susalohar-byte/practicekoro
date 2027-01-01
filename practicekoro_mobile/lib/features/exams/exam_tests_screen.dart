@@ -57,8 +57,10 @@ class _ExamTestsScreenState extends ConsumerState<ExamTestsScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           color: UI.primary,
-          onRefresh: () async =>
-              ref.invalidate(mockTestsProvider(widget.examId)),
+          onRefresh: () async {
+            ref.read(catalogRepositoryProvider).refreshCatalog();
+            ref.invalidate(mockTestsProvider(widget.examId));
+          },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(UI.gutter, 10, UI.gutter, 100),
             children: [

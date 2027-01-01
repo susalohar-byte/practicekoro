@@ -48,7 +48,7 @@ class RankingParams {
 }
 
 final studentRankListProvider =
-    FutureProvider.family<List<StudentRankItem>, RankingParams>((
+    FutureProvider.autoDispose.family<List<StudentRankItem>, RankingParams>((
       ref,
       params,
     ) async {

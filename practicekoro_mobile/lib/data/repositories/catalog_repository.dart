@@ -111,6 +111,39 @@ class CatalogRepository {
     unawaited(CatalogDiskCache.clear());
   }
 
+  /// When the in-memory lists were first filled, and the moment of the last
+  /// pull-to-refresh. Saved copies older than either are asked for again.
+  static DateTime? _memorySince;
+  static DateTime? _refreshedAt;
+
+  void _dropMemory() {
+    _examsCache = null;
+    _subjectsCache = null;
+    _allTopicsCache = null;
+    _subjectTopicsCache.clear();
+    _mockTestsCache.clear();
+    _topicTestsCache.clear();
+    _memorySince = null;
+  }
+
+  /// The in-memory lists live as long as the saved copies do. Without this
+  /// they lasted until Android killed the app, so a test published (or taken
+  /// down) by an admin did not show for days.
+  void _expireMemory() {
+    final since = _memorySince;
+    if (since != null && DateTime.now().difference(since) > _catalogMaxAge) {
+      _dropMemory();
+    }
+    _memorySince ??= DateTime.now();
+  }
+
+  /// Pull-to-refresh: the next read of every list asks the server. The saved
+  /// copies stay on the phone, so a refresh while offline still shows them.
+  void refreshCatalog() {
+    _dropMemory();
+    _refreshedAt = DateTime.now();
+  }
+
   void clearExamsCache() {
     _examsCache = null;
     unawaited(CatalogDiskCache.remove('exams'));
@@ -136,7 +169,15 @@ class CatalogRepository {
     bool cacheEmpty = false,
   }) async {
     if (!forceRefresh) {
-      final fresh = await CatalogDiskCache.read(key, maxAge: maxAge);
+      // A copy saved before the last pull-to-refresh does not count as fresh.
+      final refreshedAt = _refreshedAt;
+      final sinceRefresh = refreshedAt == null
+          ? maxAge
+          : DateTime.now().difference(refreshedAt);
+      final fresh = await CatalogDiskCache.read(
+        key,
+        maxAge: sinceRefresh < maxAge ? sinceRefresh : maxAge,
+      );
       if (fresh != null) return fresh;
     }
     try {
@@ -192,6 +233,7 @@ class CatalogRepository {
   }
 
   Future<List<ExamModel>> getExams({bool forceRefresh = false}) async {
+    _expireMemory();
     if (!forceRefresh && _examsCache != null) return _examsCache!;
     final res = await _cachedFetch(
       'exams',
@@ -287,6 +329,7 @@ class CatalogRepository {
   }
 
   Future<List<SubjectModel>> getSubjects({bool forceRefresh = false}) async {
+    _expireMemory();
     if (!forceRefresh && _subjectsCache != null) return _subjectsCache!;
     final res = await _cachedFetch(
       'subjects',
@@ -307,6 +350,7 @@ class CatalogRepository {
     String? subjectId,
     bool forceRefresh = false,
   ]) async {
+    _expireMemory();
     final cleanSubId = subjectId?.trim();
     final bySubject = cleanSubId != null && cleanSubId.isNotEmpty;
     if (!forceRefresh) {
@@ -341,6 +385,7 @@ class CatalogRepository {
   }
 
   Future<List<MockTestModel>> getTopicTests(String topicId) async {
+    _expireMemory();
     if (_topicTestsCache.containsKey(topicId)) {
       return _topicTestsCache[topicId]!;
     }
@@ -430,6 +475,7 @@ class CatalogRepository {
   }
 
   Future<List<MockTestModel>> getMockTests([String? examId]) async {
+    _expireMemory();
     final cleanExamId = examId?.trim();
     final hasExam = cleanExamId != null && cleanExamId.isNotEmpty;
     final cacheKey = hasExam ? cleanExamId : 'all';
@@ -634,8 +680,29 @@ class CatalogRepository {
   }
 
   Future<TestAttemptModel> getAttempt(String attemptId) async {
-    final cached = LocalStorageService.getSavedAttempt(attemptId);
+    var cached = LocalStorageService.getSavedAttempt(attemptId);
     if (cached != null) {
+      // The copy saved at submit carries the rank of that moment. For a server
+      // attempt the current rank is fetched again, at most every few minutes.
+      final checkedAt = DateTime.tryParse(
+        cached['rank_checked_at']?.toString() ?? '',
+      );
+      final due =
+          checkedAt == null ||
+          DateTime.now().difference(checkedAt) > const Duration(minutes: 3);
+      if (cached['source'] == 'server' &&
+          due &&
+          AttemptRepository.usesServer(attemptId)) {
+        final ranks = await const AttemptRepository().currentRanks(attemptId);
+        if (ranks != null) {
+          cached = {
+            ...cached,
+            ...ranks,
+            'rank_checked_at': DateTime.now().toIso8601String(),
+          };
+          await LocalStorageService.saveAttempt(attemptId, cached);
+        }
+      }
       return TestAttemptModel.fromJson(_withoutSimulatedRanking(cached));
     }
 

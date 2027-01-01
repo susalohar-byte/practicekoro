@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/components/math_text.dart';
 import '../../core/components/option_image.dart';
@@ -11,6 +12,7 @@ import '../../data/models/attempt_model.dart';
 import '../../data/models/question_model.dart';
 import '../../data/repositories/attempt_repository.dart';
 import '../../data/repositories/catalog_repository.dart';
+import '../../data/repositories/bookmark_repository.dart';
 
 enum _QOutcome { correct, incorrect, skipped }
 
@@ -468,6 +470,12 @@ class _SolutionsScreenState extends ConsumerState<SolutionsScreen> {
                       await LocalStorageService.toggleBookmark(
                         q.id,
                         questionData: q.toJson(),
+                      );
+                      unawaited(
+                        const BookmarkRepository().setOnServer(
+                          q.id,
+                          saved: LocalStorageService.isBookmarked(q.id),
+                        ),
                       );
                       setState(() {});
                     },
