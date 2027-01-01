@@ -425,7 +425,9 @@ export const subscriptionsApi = {
         const { data: profile, error: profileErr } = await supabase
           .from('profiles')
           .select('id, full_name, email, role, account_status')
-          .ilike('email', email)
+          // Case-insensitive, but "_" and "%" in an address are literal characters, not
+          // wildcards: unescaped, ravi_k@… also matched ravi.k@… and granted the wrong student.
+          .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
           .maybeSingle();
 
         if (profileErr) return { success: false, error: profileErr.message };

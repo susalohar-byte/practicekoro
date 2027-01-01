@@ -958,7 +958,11 @@ export async function validateTestForPublish(testId: string): Promise<PublishVal
       if (!q.question_text || q.question_text.trim() === '') {
         errors.push(`Question #${idx + 1} has empty question text.`);
       }
-      if (!q.option_a || !q.option_b || !q.option_c || !q.option_d) {
+      // An option may be a picture with no text (figure questions), so either counts.
+      const row = q as unknown as Record<string, string | null | undefined>;
+      const hasOption = (letter: 'a' | 'b' | 'c' | 'd') =>
+        Boolean(row[`option_${letter}`]?.trim() || row[`option_${letter}_image_url`]?.trim());
+      if (!hasOption('a') || !hasOption('b') || !hasOption('c') || !hasOption('d')) {
         errors.push(`Question #${idx + 1} must have all 4 options (A, B, C, D).`);
       }
       if (!['A', 'B', 'C', 'D'].includes(q.correct_option)) {

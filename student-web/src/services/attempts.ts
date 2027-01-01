@@ -148,11 +148,31 @@ export async function startAttempt(testId: string): Promise<ServerAttempt> {
 }
 
 /** AttemptRepository.formatAnswersPayload */
-function payload(answers: Record<string, OptionLetter>) {
+function payload(answers: Record<string, OptionLetter | null>) {
   return Object.entries(answers).map(([questionId, selectedOption]) => ({
     questionId,
     selectedOption,
   }));
+}
+
+/**
+ * Answers the server already holds for an attempt in progress (autosaved from this or another
+ * device). A resumed test starts from these, so answers given elsewhere are not graded as
+ * skipped when this device submits.
+ */
+export async function fetchSavedAnswers(attemptId: string): Promise<Record<string, OptionLetter>> {
+  const { data, error } = await supabase
+    .from('attempt_answers')
+    .select('question_id, selected_option')
+    .eq('attempt_id', attemptId)
+    .not('selected_option', 'is', null);
+  if (error) throw error;
+  const saved: Record<string, OptionLetter> = {};
+  for (const row of (data ?? []) as { question_id: string; selected_option: string | null }[]) {
+    const option = row.selected_option as OptionLetter | null;
+    if (option && OPTION_LETTERS.includes(option)) saved[String(row.question_id)] = option;
+  }
+  return saved;
 }
 
 /** Newest autosave per attempt, so a retry never overwrites a later save with older answers. */
@@ -165,7 +185,7 @@ const SAVE_RETRY_MS = 1500;
  */
 export async function saveAnswers(
   attemptId: string,
-  answers: Record<string, OptionLetter>,
+  answers: Record<string, OptionLetter | null>,
   seconds: number
 ): Promise<void> {
   const seq = (saveSeq.get(attemptId) ?? 0) + 1;

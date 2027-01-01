@@ -63,12 +63,15 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     setState(() => _startError = null);
     try {
       final attempt = await const AttemptRepository().start(widget.testId);
-      // A resumed attempt keeps the answers picked before leaving the test.
+      // A resumed attempt keeps the answers picked before leaving the test:
+      // this phone's copy first, then what the server autosaved (answers
+      // given on another device, or before a reinstall or sign-out).
       final saved = LocalStorageService.getRunnerAnswers(attempt.id);
+      final onServer = await const AttemptRepository().savedAnswers(attempt.id);
       if (mounted) {
         setState(() {
           _server = attempt;
-          for (final e in saved.entries) {
+          for (final e in {...onServer, ...saved}.entries) {
             _answers.putIfAbsent(e.key, () => e.value);
           }
         });
@@ -79,6 +82,10 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
   }
 
   void _pick(String questionId, String? optionId) {
+    // Time is up on a server test: nothing more may be answered while the
+    // submit is retried.
+    if (_server != null && _timer != null && (_secondsLeft ?? 1) <= 0) return;
+    if (_submitting) return;
     setState(() {
       if (optionId == null) {
         _answers.remove(questionId);
@@ -93,6 +100,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         server.id,
         Map.of(_answers),
         _secondsSpent,
+        cleared: optionId == null ? {questionId} : const {},
       );
     }
   }
@@ -211,6 +219,13 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
           retryLabel: 'Retry',
           onRetry: () => _submit(questions, auto: auto),
         );
+        // Time's up and the dialog was closed without a successful retry: the
+        // clock starts again and submits at the next tick, so the test cannot
+        // be left open at 00:00.
+        if (auto && mounted && !_submitting) {
+          _timer = null;
+          _startTimerOnce(0);
+        }
       }
       return;
     }

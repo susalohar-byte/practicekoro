@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -123,14 +123,21 @@ export function LiveTestUploadModal({ qb }: LiveTestUploadModalProps) {
     close();
   };
 
+  // Rows of the pasted text that are already saved, so importing again after a partial failure
+  // retries only the failed ones.
+  const savedRows = useRef<{ key: string; done: Set<number> }>({ key: '', done: new Set() });
+
   const handleBulkImport = async () => {
     if (!selected || !parsed || parsed.valid.length === 0) return;
+    const rowsKey = `${selected.testId}\u0000${rawText}`;
+    if (savedRows.current.key !== rowsKey) savedRows.current = { key: rowsKey, done: new Set() };
+    const done = savedRows.current.done;
     try {
       setIsSaving(true);
       setError('');
-      let saved = 0;
       const failures: string[] = [];
-      for (const q of parsed.valid) {
+      for (const [row, q] of parsed.valid.entries()) {
+        if (done.has(row)) continue;
         const res = await api
           .createQuestionForTest(selected.testId, {
             ...baseQuestion(selected),
@@ -146,19 +153,21 @@ export function LiveTestUploadModal({ qb }: LiveTestUploadModalProps) {
             explanationBengali: q.explanation,
           })
           .catch((err: unknown) => ({ success: false as const, error: getErrorMessage(err, '') }));
-        if (res.success) saved++;
+        if (res.success) done.add(row);
         else failures.push(`Question #${q.questionNumber}: ${res.error || 'not saved'}`);
       }
       if (failures.length > 0) {
         await loadInitialData();
         setError(
-          `Added ${saved} of ${parsed.valid.length} questions. ${failures.length} failed — ${failures
+          `Added ${done.size} of ${parsed.valid.length} questions. ${failures.length} failed — ${failures
             .slice(0, 3)
-            .join('; ')}${failures.length > 3 ? '; …' : ''}`
+            .join(
+              '; '
+            )}${failures.length > 3 ? '; …' : ''}. Import again to retry only the failed ones.`
         );
         return;
       }
-      await finish(selected, saved);
+      await finish(selected, done.size);
     } catch (err) {
       setError(getErrorMessage(err, 'Live Test questions could not be uploaded.'));
     } finally {

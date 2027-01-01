@@ -280,3 +280,51 @@ Explanation:
     expect(result.valid[1].correctOption).toBe('B');
   });
 });
+
+describe('numbered lines inside a question', () => {
+  it('keeps numbered statements as part of one question', () => {
+    const result = parseQuestionsTxt(
+      [
+        '5. Consider the following statements:',
+        '1. The Earth is round.',
+        '2. The Sun is cold.',
+        'Which of the above is correct?',
+        '(a) Only 1',
+        '(b) Only 2',
+        '(c) Both',
+        '(d) Neither',
+        'Ans: (a)',
+        '',
+        '6. Capital of India?',
+        '(a) Delhi',
+        '(b) Mumbai',
+        '(c) Kolkata',
+        '(d) Chennai',
+        'Ans: (a)',
+      ].join('\n')
+    );
+    expect(result.errors).toHaveLength(0);
+    expect(result.valid).toHaveLength(2);
+    expect(result.valid[0].questionText).toContain('Consider the following statements');
+    expect(result.valid[0].questionText).toContain('The Earth is round.');
+    expect(result.valid[0].questionText).toContain('The Sun is cold.');
+    expect(result.valid[1].questionText).toContain('Capital of India');
+  });
+
+  it('does not read a decimal on a continuation line as a new question', () => {
+    const result = parseQuestionsTxt(
+      [
+        '1. A train covers a distance at',
+        '2.5 km per minute. How far does it go in 4 minutes?',
+        '(a) 8 km',
+        '(b) 10 km',
+        '(c) 12 km',
+        '(d) 14 km',
+        'Ans: (b)',
+      ].join('\n')
+    );
+    expect(result.errors).toHaveLength(0);
+    expect(result.valid).toHaveLength(1);
+    expect(result.valid[0].questionText).toContain('2.5 km per minute');
+  });
+});

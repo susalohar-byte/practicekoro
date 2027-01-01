@@ -99,6 +99,16 @@ class StudentProfileNotifier extends Notifier<StudentProfileModel> {
     state = _loadFromStorageAndAuth();
   }
 
+  /// Sets the Pro flag on this phone only. The pass itself lives on the server,
+  /// so nothing is pushed: a whole-profile save here ran right after sign-in,
+  /// before the server profile had been copied down, and wrote the empty
+  /// defaults (phone, gender, subjects) over the student's real profile.
+  Future<void> setProLocally(bool isPro) async {
+    final profile = _loadFromStorageAndAuth().copyWith(isPro: isPro);
+    await LocalStorageService.saveProfileJson(profile.toJson());
+    state = profile;
+  }
+
   /// Saves locally on the device immediately and syncs with Supabase.
   ///
   /// With [requireServer] (Edit Profile), a server failure puts the previous profile back and

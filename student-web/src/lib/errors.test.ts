@@ -7,8 +7,15 @@ describe('friendlyError', () => {
   });
 
   it('maps server codes and messages to student copy', () => {
-    expect(friendlyError({ code: '40300', message: 'x' })).toBe(
+    expect(friendlyError({ code: '40300', message: 'Forbidden: Active All-Access Pro Pass required' })).toBe(
       'This test is part of PracticeKoro Pro. Upgrade to unlock it.'
+    );
+    // 40300 without a Pro Pass message is some other refusal: the server's sentence is shown.
+    expect(friendlyError({ code: '40300', message: 'You have already taken this Live Test' })).toBe(
+      'You have already taken this Live Test'
+    );
+    expect(friendlyError({ code: '40300', message: 'Forbidden: You do not own this attempt' })).toBe(
+      'You do not own this attempt'
     );
     expect(friendlyError({ message: 'Requires an active Pro Pass' })).toMatch(/PracticeKoro Pro/);
     expect(friendlyError({ code: '40400' })).toBe('This test is not available right now.');

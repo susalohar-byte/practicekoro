@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import type { MockTest, Question, TestQuestionAssignment, Subject, Chapter, Exam } from '@/types';
@@ -84,12 +84,16 @@ export function useAdminTestQuestions(options: UseAdminTestQuestionsOptions = {}
   const [isTestLocked, setIsTestLocked] = useState(false);
   const [lockCheckError, setLockCheckError] = useState('');
 
+  /** Latest loadData call; an older one that resolves late must not overwrite it. */
+  const loadSeq = useRef(0);
+
   // Load test details, assigned questions, question bank, and taxonomy
   const loadData = useCallback(async () => {
     if (!currentTestId) {
       setIsLoading(false);
       return;
     }
+    const seq = ++loadSeq.current;
     try {
       setIsLoading(true);
       const [testData, assigned, allSubjects, allChapters, allExams, locked] = await Promise.all([
@@ -108,6 +112,8 @@ export function useAdminTestQuestions(options: UseAdminTestQuestionsOptions = {}
         ),
       ]);
 
+      // A newer load (the admin switched test) owns the screen now.
+      if (seq !== loadSeq.current) return;
       setTest(testData);
       setAssignedQuestions(assigned);
       // The bank selector list is (re)loaded on demand by the effect below.
@@ -126,8 +132,14 @@ export function useAdminTestQuestions(options: UseAdminTestQuestionsOptions = {}
       }
     } catch (err) {
       console.error('Error loading test questions:', err);
+      if (seq !== loadSeq.current) return;
+      // Do not leave the previous test's questions on screen under this test's id: Save would
+      // write them over this test's own list.
+      setTest(null);
+      setAssignedQuestions([]);
+      setSaveError(getErrorMessage(err, 'This test could not be loaded. Reload the page.'));
     } finally {
-      setIsLoading(false);
+      if (seq === loadSeq.current) setIsLoading(false);
     }
   }, [currentTestId, liveMode]);
 
@@ -457,6 +469,11 @@ export function useAdminTestQuestions(options: UseAdminTestQuestionsOptions = {}
 
   const handleSaveAssigned = async () => {
     if (!currentTestId || isTestLocked) return;
+    // The list on screen must belong to the test being saved.
+    if (!test || test.id !== currentTestId) {
+      setSaveError('This test is still loading. Wait for it to finish, then save again.');
+      return;
+    }
     try {
       setIsSaving(true);
       setSaveError('');
