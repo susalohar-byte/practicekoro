@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/components/math_text.dart';
 import '../../core/components/option_image.dart';
@@ -5,6 +6,7 @@ import '../../core/components/ui.dart';
 import '../../core/explanation_text.dart';
 import '../../data/datasources/local_storage.dart';
 import '../../data/models/question_model.dart';
+import '../../data/repositories/bookmark_repository.dart';
 
 /// Screen to view and manage all questions bookmarked by the student.
 class SavedQuestionsScreen extends StatefulWidget {
@@ -22,6 +24,11 @@ class _SavedQuestionsScreenState extends State<SavedQuestionsScreen> {
   void initState() {
     super.initState();
     _loadQuestions();
+    // Bookmarks saved on another device, or before a sign-out, come back from
+    // the account; the list is read again when any arrive.
+    const BookmarkRepository().sync().then((changed) {
+      if (changed && mounted) _loadQuestions();
+    });
   }
 
   Future<void> _loadQuestions() async {
@@ -51,6 +58,7 @@ class _SavedQuestionsScreenState extends State<SavedQuestionsScreen> {
 
   Future<void> _removeBookmark(QuestionModel q) async {
     await LocalStorageService.removeBookmark(q.id);
+    unawaited(const BookmarkRepository().setOnServer(q.id, saved: false));
     setState(() {
       _savedQuestions.removeWhere((item) => item.id == q.id);
     });

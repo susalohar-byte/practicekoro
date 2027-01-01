@@ -139,7 +139,7 @@ describe('profile', () => {
         block: 'B1',
         category: 'SC',
         caste: 'SC',
-        avatar_url: 'https://a/new.png',
+        // The Google photo in user_metadata.avatar_url is left alone.
         custom_avatar_url: 'https://a/new.png',
       },
     });

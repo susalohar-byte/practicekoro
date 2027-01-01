@@ -197,6 +197,15 @@ class LocalStorageService {
     await _prefs?.setString('saved_q_$questionId', jsonEncode(data));
   }
 
+  /// Whether this account's phone-only bookmarks were already copied to the
+  /// server. Kept across sign-out so it happens once per account.
+  static bool bookmarksBackedUp(String userId) =>
+      _prefs?.getBool('bm_backed_up_$userId') ?? false;
+
+  static Future<void> markBookmarksBackedUp(String userId) async {
+    await _prefs?.setBool('bm_backed_up_$userId', true);
+  }
+
   static Future<void> removeBookmark(String questionId) async {
     final list = getBookmarks();
     list.remove(questionId);

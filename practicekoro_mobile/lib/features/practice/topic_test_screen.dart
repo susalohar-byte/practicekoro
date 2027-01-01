@@ -151,7 +151,10 @@ class _TopicTestScreenState extends ConsumerState<TopicTestScreen> {
             top: false,
             child: RefreshIndicator(
               color: UI.primary,
-              onRefresh: () async => ref.invalidate(topicsProvider(subject.id)),
+              onRefresh: () async {
+                ref.read(catalogRepositoryProvider).refreshCatalog();
+                ref.invalidate(topicsProvider(subject.id));
+              },
               child: Column(
                 children: [
                   // Sticky Top Controls: Search & Filter Chips

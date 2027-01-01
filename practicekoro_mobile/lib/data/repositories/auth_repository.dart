@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../datasources/local_storage.dart';
+import 'bookmark_repository.dart';
 
 /// Supabase URL comes from `--dart-define-from-file=config/supabase.json` or defaults.
 const _defaultSupabaseUrl = 'https://wzcmhowowoyeldfqzkeh.supabase.co';
@@ -409,6 +410,9 @@ class AuthChangeNotifier extends ChangeNotifier {
       if (state.event == AuthChangeEvent.signedIn ||
           state.event == AuthChangeEvent.tokenRefreshed) {
         unawaited(repo.syncProfileFromServer());
+      }
+      if (state.event == AuthChangeEvent.signedIn) {
+        unawaited(const BookmarkRepository().sync());
       }
       notifyListeners();
     });

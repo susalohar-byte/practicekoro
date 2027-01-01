@@ -70,6 +70,15 @@ function Select({ label, value, onChange, children, error, required, warn }: { l
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
+/**
+ * The account's Google photo. `picture` is read first: older saves wrote the uploaded photo
+ * over `avatar_url`, while `picture` still holds Google's.
+ */
+function googlePhoto(user: { user_metadata?: Record<string, unknown> }): string | null {
+  const meta = user.user_metadata ?? {};
+  return ((meta.picture ?? meta.avatar_url ?? null) as string | null) || null;
+}
+
 export default function EditProfilePage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -134,7 +143,7 @@ export default function EditProfilePage() {
   };
 
   const removeAvatar = async () => {
-    const google = (user.user_metadata?.avatar_url ?? user.user_metadata?.picture ?? null) as string | null;
+    const google = googlePhoto(user);
     setUploading(true);
     try {
       await saveProfile(user.id, { avatar_url: google });
@@ -198,7 +207,7 @@ export default function EditProfilePage() {
     }
   };
 
-  const hasCustomAvatar = !!form.avatar_url && form.avatar_url !== (user.user_metadata?.avatar_url ?? user.user_metadata?.picture);
+  const hasCustomAvatar = !!form.avatar_url && form.avatar_url !== googlePhoto(user);
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-6xl pb-24">

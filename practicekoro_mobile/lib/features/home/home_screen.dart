@@ -91,6 +91,7 @@ class HomeScreen extends ConsumerWidget {
           onRefresh: () async {
             ref.read(studentProfileProvider.notifier).reload();
             ref.invalidate(rankingSummaryProvider);
+            ref.read(catalogRepositoryProvider).refreshCatalog();
             ref.invalidate(subjectsProvider);
             ref.invalidate(examsProvider);
             ref.read(bannerRepositoryProvider).refreshIfStale();

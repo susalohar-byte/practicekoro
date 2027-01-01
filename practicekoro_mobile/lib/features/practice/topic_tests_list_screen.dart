@@ -88,6 +88,7 @@ class TopicTestsListScreen extends ConsumerWidget {
         child: RefreshIndicator(
           color: UI.primary,
           onRefresh: () async {
+            ref.read(catalogRepositoryProvider).refreshCatalog();
             ref.invalidate(topicTestsProvider(topicId));
             ref.invalidate(attemptHistoryProvider);
           },

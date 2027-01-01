@@ -132,6 +132,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       final repo = ref.read(subscriptionRepositoryProvider);
       final result = await repo.loadStudentSubscription();
       if (!mounted || _settled) return _settled;
+      // No payment is in flight any more (it failed or was cancelled while
+      // this check was running): an active pass now is not this payment's.
+      if (!_isProcessing) return false;
 
       if (_activatedByThisPayment(result.model)) {
         _settled = true;
@@ -141,9 +144,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         await LocalStorageService.setIsPro(true);
         final profile = ref.read(studentProfileProvider);
         if (!profile.isPro) {
-          await ref.read(studentProfileProvider.notifier).save(
-                profile.copyWith(isPro: true),
-              );
+          await ref
+              .read(studentProfileProvider.notifier)
+              .setProLocally(true);
         }
         ref.invalidate(studentSubscriptionProvider);
 
@@ -239,9 +242,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         await LocalStorageService.setIsPro(true);
         final profile = ref.read(studentProfileProvider);
         if (!profile.isPro) {
-          await ref.read(studentProfileProvider.notifier).save(
-                profile.copyWith(isPro: true),
-              );
+          await ref
+              .read(studentProfileProvider.notifier)
+              .setProLocally(true);
         }
         ref.invalidate(studentSubscriptionProvider);
         if (mounted) {
@@ -386,9 +389,30 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
 
     setState(() => _isProcessing = true);
     _settled = false;
-    final existing = ref.read(studentSubscriptionProvider).value;
-    _expiryBeforePayment =
-        (existing?.isCurrentlyActive ?? false) ? existing?.expiresAt : null;
+    // "Did this payment activate the pass?" is answered by comparing with the
+    // pass the student had before paying, so that must come from the server
+    // now. The copy held in memory can be stale (loaded offline, or a pass
+    // bought on the web since), and a stale "no pass" made an old active pass
+    // look like proof that a failed payment had succeeded.
+    final before = await ref
+        .read(subscriptionRepositoryProvider)
+        .loadStudentSubscription();
+    if (!mounted) return;
+    // Signed out (no account to check): the order request below refuses it.
+    if (!before.authoritative && currentUser != null) {
+      setState(() => _isProcessing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not check your current pass. Check your internet and try again.',
+          ),
+        ),
+      );
+      return;
+    }
+    _expiryBeforePayment = before.model.isCurrentlyActive
+        ? before.model.expiresAt
+        : null;
 
     try {
       final repo = ref.read(subscriptionRepositoryProvider);

@@ -171,17 +171,7 @@ class AttemptRepository {
         'Your test could not be submitted. Please retry.',
       );
     }
-    Map<String, dynamic>? ranks;
-    try {
-      ranks =
-          await _db.rpc(
-                'get_attempt_rankings',
-                params: {'p_attempt_id': attemptId},
-              )
-              as Map<String, dynamic>?;
-    } catch (_) {}
-    final wb = ranks?['westBengal'] as Map<String, dynamic>?;
-    final district = ranks?['district'] as Map<String, dynamic>?;
+    final ranks = await currentRanks(attemptId);
     await LocalStorageService.saveAttempt(attemptId, {
       'id': attemptId,
       'source': 'server',
@@ -201,18 +191,41 @@ class AttemptRepository {
       if (questions != null && questions.isNotEmpty)
         'questions': questions.map((q) => q.toJson()).toList(),
       // Real server figures only; absent when the server has none.
-      if (_int(wb?['rank']) != null) 'rank': _int(wb?['rank']),
-      if (_int(wb?['participants']) != null)
-        'total_participants': _int(wb?['participants']),
       if (_num(res['percentile']) != null)
         'percentile': _num(res['percentile']),
-      if (district?['name'] != null) 'district': district!['name'].toString(),
-      if (_int(district?['rank']) != null)
-        'district_rank': _int(district?['rank']),
-      if (_int(district?['participants']) != null)
-        'district_participants': _int(district?['participants']),
+      ...?ranks,
     });
     return attemptId;
+  }
+
+  /// The attempt's rank figures as they stand on the server now, in the keys
+  /// the saved attempt uses. Null when they cannot be fetched.
+  ///
+  /// A rank moves as other students finish, so the Result screen asks again
+  /// instead of showing the figure from the moment of submit for ever.
+  Future<Map<String, dynamic>?> currentRanks(String attemptId) async {
+    try {
+      final ranks =
+          await _db
+                  .rpc('get_attempt_rankings', params: {'p_attempt_id': attemptId})
+                  .timeout(const Duration(seconds: 10))
+              as Map<String, dynamic>?;
+      if (ranks == null) return null;
+      final wb = ranks['westBengal'] as Map<String, dynamic>?;
+      final district = ranks['district'] as Map<String, dynamic>?;
+      return {
+        if (_int(wb?['rank']) != null) 'rank': _int(wb?['rank']),
+        if (_int(wb?['participants']) != null)
+          'total_participants': _int(wb?['participants']),
+        if (district?['name'] != null) 'district': district!['name'].toString(),
+        if (_int(district?['rank']) != null)
+          'district_rank': _int(district?['rank']),
+        if (_int(district?['participants']) != null)
+          'district_participants': _int(district?['participants']),
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Questions with the answer key plus the student's picks (after submit).
@@ -352,6 +365,10 @@ class AttemptRepository {
     int index, {
     required bool withAnswers,
   }) => _question(r, testId, index, withAnswers: withAnswers);
+
+  /// A question from `get_my_bookmarks`, with its answer key.
+  static QuestionModel savedQuestionFromRow(Map<String, dynamic> row) =>
+      _question(row, '', 0, withAnswers: true);
 
   static QuestionModel _question(
     Map<String, dynamic> r,
